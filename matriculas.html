@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Matrículas | Portal Acadêmico</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav" aria-label="Navegação principal">
+    <div class="nav__inner">
+      <a class="nav__brand" href="index.html">Portal Acadêmico</a>
+      <button class="nav__toggle" type="button" aria-label="Abrir menu" aria-expanded="false"><span></span><span></span><span></span></button>
+      <div class="nav__links">
+        <a class="nav__link" href="index.html">Início</a>
+        <a class="nav__link" href="alunos.html">Alunos</a>
+        <a class="nav__link" href="materias.html">Matérias</a>
+        <a class="nav__link" href="turmas.html">Turmas</a>
+        <a class="nav__link" href="matriculas.html">Matrículas</a>
+      </div>
+    </div>
+  </nav>
+  <div class="feedback" data-feedback role="status" aria-live="polite"></div>
+
+  <main class="page">
+    <header class="page-header">
+      <h1>Matrículas</h1>
+      <p>Registro de alunos em turmas e atualização de notas.</p>
+    </header>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>Cadastro</h2>
+        <form id="enrollmentForm" class="form-grid">
+          <div class="field">
+            <label for="studentRegistration">Matrícula do Aluno</label>
+            <input id="studentRegistration" type="text" required>
+          </div>
+          <div class="field">
+            <label for="classroomCode">Código da Turma</label>
+            <input id="classroomCode" type="text" required>
+          </div>
+          <div class="field">
+            <label for="firstGrade">Nota 1</label>
+            <input id="firstGrade" type="number" min="0" max="10" step="0.1" required>
+          </div>
+          <div class="field">
+            <label for="secondGrade">Nota 2</label>
+            <input id="secondGrade" type="number" min="0" max="10" step="0.1" required>
+          </div>
+          <div class="field">
+            <label for="thirdGrade">Nota 3</label>
+            <input id="thirdGrade" type="number" min="0" max="10" step="0.1" required>
+          </div>
+          <div class="actions">
+            <button class="btn" id="enrollmentSubmit" type="submit">Cadastrar</button>
+          </div>
+        </form>
+        <div id="createdEnrollment"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Busca por ID</h2>
+        <form id="enrollmentSearchForm" class="form-grid">
+          <div class="field">
+            <label for="enrollmentSearch">ID</label>
+            <input id="enrollmentSearch" type="number" min="1" required>
+          </div>
+          <div class="actions">
+            <button class="btn" type="submit">Buscar</button>
+          </div>
+        </form>
+        <div id="enrollmentResult"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="api.js"></script>
+  <script>
+    let currentEnrollment = null;
+
+    const form = document.querySelector('#enrollmentForm');
+    const submitButton = document.querySelector('#enrollmentSubmit');
+    const result = document.querySelector('#enrollmentResult');
+    const createdEnrollment = document.querySelector('#createdEnrollment');
+
+    function readEnrollmentForm() {
+      const registrationNumber = getRequiredValue('#studentRegistration', 'Matrícula do aluno');
+      const code = getRequiredValue('#classroomCode', 'Código da turma');
+      ensureNoSpaces(registrationNumber, 'Matrícula do aluno');
+      ensureNoSpaces(code, 'Código da turma');
+
+      return {
+        student: { registrationNumber },
+        classroom: { code },
+        firstGrade: parseGrade(document.querySelector('#firstGrade').value, 'Nota 1'),
+        secondGrade: parseGrade(document.querySelector('#secondGrade').value, 'Nota 2'),
+        thirdGrade: parseGrade(document.querySelector('#thirdGrade').value, 'Nota 3'),
+      };
+    }
+
+    function renderEnrollment(enrollment) {
+      currentEnrollment = enrollment;
+      const average = calculateAverage(enrollment);
+
+      result.innerHTML = `
+        <article class="result-card">
+          <h2>Matrícula #${enrollment.id || '-'}</h2>
+          <dl class="detail-list">
+            <div class="detail-row"><dt>ID</dt><dd>${enrollment.id || '-'}</dd></div>
+            <div class="detail-row"><dt>Aluno</dt><dd>${enrollment?.student?.name || '-'} (${enrollment?.student?.registrationNumber || '-'})</dd></div>
+            <div class="detail-row"><dt>Turma</dt><dd>${enrollment?.classroom?.code || '-'}</dd></div>
+            <div class="detail-row"><dt>Nota 1</dt><dd>${enrollment?.firstGrade ?? '-'}</dd></div>
+            <div class="detail-row"><dt>Nota 2</dt><dd>${enrollment?.secondGrade ?? '-'}</dd></div>
+            <div class="detail-row"><dt>Nota 3</dt><dd>${enrollment?.thirdGrade ?? '-'}</dd></div>
+            <div class="detail-row"><dt>Média</dt><dd>${average.toFixed(2)}</dd></div>
+            <div class="detail-row"><dt>Status</dt><dd>${statusBadge(average)}</dd></div>
+          </dl>
+          <div class="actions">
+            <button class="btn btn--secondary" type="button" data-action="show-update">Atualizar Notas</button>
+            <button class="btn btn--danger" type="button" data-action="delete">Excluir</button>
+          </div>
+          <form id="updateGradesForm" class="inline-form is-hidden">
+            <div class="field">
+              <label for="updateFirstGrade">Nota 1</label>
+              <input id="updateFirstGrade" type="number" min="0" max="10" step="0.1" required value="${enrollment?.firstGrade ?? ''}">
+            </div>
+            <div class="field">
+              <label for="updateSecondGrade">Nota 2</label>
+              <input id="updateSecondGrade" type="number" min="0" max="10" step="0.1" required value="${enrollment?.secondGrade ?? ''}">
+            </div>
+            <div class="field">
+              <label for="updateThirdGrade">Nota 3</label>
+              <input id="updateThirdGrade" type="number" min="0" max="10" step="0.1" required value="${enrollment?.thirdGrade ?? ''}">
+            </div>
+            <div class="actions">
+              <button class="btn" type="submit">Salvar</button>
+            </div>
+          </form>
+        </article>
+      `;
+    }
+
+    function buildUpdatedEnrollment() {
+      return {
+        ...currentEnrollment,
+        student: currentEnrollment.student,
+        classroom: currentEnrollment.classroom,
+        firstGrade: parseGrade(document.querySelector('#updateFirstGrade').value, 'Nota 1'),
+        secondGrade: parseGrade(document.querySelector('#updateSecondGrade').value, 'Nota 2'),
+        thirdGrade: parseGrade(document.querySelector('#updateThirdGrade').value, 'Nota 3'),
+      };
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      try {
+        const data = readEnrollmentForm();
+        await withLoading(submitButton, async () => {
+          const created = await api.createEnrollment(data);
+          const id = created?.id ?? 'não informado';
+          createdEnrollment.innerHTML = `
+            <article class="result-card">
+              <h2>Matrícula criada com sucesso</h2>
+              <p>ID: <span class="highlight">${id}</span>. Guarde este ID para futuras consultas.</p>
+            </article>
+          `;
+          showFeedback(`Matrícula criada com sucesso! ID: ${id}. Guarde este ID para futuras consultas.`);
+        });
+        form.reset();
+      } catch (error) {
+        showFeedback(formatApiError(error), 'error');
+      }
+    });
+
+    document.querySelector('#enrollmentSearchForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = event.submitter;
+
+      try {
+        const id = getRequiredValue('#enrollmentSearch', 'ID');
+        await withLoading(button, async () => {
+          const enrollment = await api.getEnrollment(id);
+          renderEnrollment(enrollment);
+          showFeedback('Matrícula encontrada.');
+        });
+      } catch (error) {
+        result.innerHTML = '';
+        showFeedback(formatApiError(error, 'Matrícula não encontrada'), 'error');
+      }
+    });
+
+    result.addEventListener('click', async (event) => {
+      const button = event.target.closest('button');
+      if (!button || !currentEnrollment) return;
+
+      if (button.dataset.action === 'show-update') {
+        document.querySelector('#updateGradesForm')?.classList.toggle('is-hidden');
+      }
+
+      if (button.dataset.action === 'delete') {
+        if (!confirmDelete()) return;
+        try {
+          await withLoading(button, async () => api.deleteEnrollment(currentEnrollment.id));
+          result.innerHTML = '';
+          currentEnrollment = null;
+          showFeedback('Matrícula excluída com sucesso.');
+        } catch (error) {
+          showFeedback(formatApiError(error, 'Matrícula não encontrada'), 'error');
+        }
+      }
+    });
+
+    result.addEventListener('submit', async (event) => {
+      if (event.target.id !== 'updateGradesForm') return;
+      event.preventDefault();
+      const button = event.submitter;
+
+      try {
+        const updatedEnrollment = buildUpdatedEnrollment();
+        await withLoading(button, async () => {
+          const saved = await api.updateEnrollment(currentEnrollment.id, updatedEnrollment);
+          renderEnrollment(saved || updatedEnrollment);
+          showFeedback('Notas atualizadas com sucesso.');
+        });
+      } catch (error) {
+        showFeedback(formatApiError(error, 'Matrícula não encontrada'), 'error');
+      }
+    });
+  </script>
+</body>
+</html>

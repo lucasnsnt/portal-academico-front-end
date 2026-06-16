@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Matérias | Portal Acadêmico</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav" aria-label="Navegação principal">
+    <div class="nav__inner">
+      <a class="nav__brand" href="index.html">Portal Acadêmico</a>
+      <button class="nav__toggle" type="button" aria-label="Abrir menu" aria-expanded="false"><span></span><span></span><span></span></button>
+      <div class="nav__links">
+        <a class="nav__link" href="index.html">Início</a>
+        <a class="nav__link" href="alunos.html">Alunos</a>
+        <a class="nav__link" href="materias.html">Matérias</a>
+        <a class="nav__link" href="turmas.html">Turmas</a>
+        <a class="nav__link" href="matriculas.html">Matrículas</a>
+      </div>
+    </div>
+  </nav>
+  <div class="feedback" data-feedback role="status" aria-live="polite"></div>
+
+  <main class="page">
+    <header class="page-header">
+      <h1>Matérias</h1>
+      <p>Cadastro e consulta de disciplinas.</p>
+    </header>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>Cadastro</h2>
+        <form id="courseForm" class="form-grid">
+          <div class="field">
+            <label for="courseCode">Código</label>
+            <input id="courseCode" type="text" required>
+          </div>
+          <div class="field">
+            <label for="courseName">Nome</label>
+            <input id="courseName" type="text" required>
+          </div>
+          <div class="field">
+            <label for="courseSyllabus">Ementa</label>
+            <textarea id="courseSyllabus" required></textarea>
+          </div>
+          <div class="actions">
+            <button class="btn" id="courseSubmit" type="submit">Cadastrar</button>
+            <button class="btn btn--secondary is-hidden" id="courseCancel" type="button">Cancelar edição</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Busca</h2>
+        <form id="courseSearchForm" class="form-grid">
+          <div class="field">
+            <label for="courseSearch">Código</label>
+            <input id="courseSearch" type="text" required>
+          </div>
+          <div class="actions">
+            <button class="btn" type="submit">Buscar</button>
+          </div>
+        </form>
+        <div id="courseResult"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="api.js"></script>
+  <script>
+    let editingCode = null;
+    let currentCourse = null;
+
+    const form = document.querySelector('#courseForm');
+    const submitButton = document.querySelector('#courseSubmit');
+    const cancelButton = document.querySelector('#courseCancel');
+    const result = document.querySelector('#courseResult');
+
+    function readCourseForm() {
+      const code = getRequiredValue('#courseCode', 'Código');
+      const name = getRequiredValue('#courseName', 'Nome');
+      const syllabus = getRequiredValue('#courseSyllabus', 'Ementa');
+      ensureNoSpaces(code, 'Código');
+
+      return { code, name, syllabus };
+    }
+
+    function resetCourseForm() {
+      form.reset();
+      editingCode = null;
+      submitButton.textContent = 'Cadastrar';
+      document.querySelector('#courseCode').disabled = false;
+      cancelButton.classList.add('is-hidden');
+    }
+
+    function fillCourseForm(course) {
+      editingCode = course.code;
+      document.querySelector('#courseCode').value = course.code || '';
+      document.querySelector('#courseName').value = course.name || '';
+      document.querySelector('#courseSyllabus').value = course.syllabus || '';
+      document.querySelector('#courseCode').disabled = true;
+      submitButton.textContent = 'Atualizar';
+      cancelButton.classList.remove('is-hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderCourse(course) {
+      currentCourse = course;
+      result.innerHTML = `
+        <article class="result-card">
+          <h2>${course.code || 'Matéria'}</h2>
+          <dl class="detail-list">
+            <div class="detail-row"><dt>Código</dt><dd>${course.code || '-'}</dd></div>
+            <div class="detail-row"><dt>Nome</dt><dd>${course.name || '-'}</dd></div>
+            <div class="detail-row"><dt>Ementa</dt><dd>${course.syllabus || '-'}</dd></div>
+          </dl>
+          <div class="actions">
+            <button class="btn btn--secondary" type="button" data-action="edit">Editar</button>
+            <button class="btn btn--danger" type="button" data-action="delete">Excluir</button>
+          </div>
+        </article>
+      `;
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      try {
+        const data = readCourseForm();
+        await withLoading(submitButton, async () => {
+          if (editingCode) {
+            await api.updateCourse(editingCode, data);
+            showFeedback(`Matéria ${editingCode} atualizada com sucesso.`);
+          } else {
+            await api.createCourse(data);
+            showFeedback(`Matéria ${data.code} cadastrada com sucesso.`);
+          }
+        });
+        resetCourseForm();
+      } catch (error) {
+        showFeedback(formatApiError(error), 'error');
+      }
+    });
+
+    cancelButton.addEventListener('click', resetCourseForm);
+
+    document.querySelector('#courseSearchForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = event.submitter;
+
+      try {
+        const code = getRequiredValue('#courseSearch', 'Código');
+        ensureNoSpaces(code, 'Código');
+        await withLoading(button, async () => {
+          const course = await api.getCourse(code);
+          renderCourse(course);
+          showFeedback('Matéria encontrada.');
+        });
+      } catch (error) {
+        result.innerHTML = '';
+        showFeedback(formatApiError(error, 'Matéria não encontrada'), 'error');
+      }
+    });
+
+    result.addEventListener('click', async (event) => {
+      const button = event.target.closest('button');
+      if (!button || !currentCourse) return;
+
+      if (button.dataset.action === 'edit') {
+        fillCourseForm(currentCourse);
+      }
+
+      if (button.dataset.action === 'delete') {
+        if (!confirmDelete()) return;
+        try {
+          await withLoading(button, async () => api.deleteCourse(currentCourse.code));
+          result.innerHTML = '';
+          resetCourseForm();
+          showFeedback('Matéria excluída com sucesso.');
+        } catch (error) {
+          showFeedback(formatApiError(error, 'Matéria não encontrada'), 'error');
+        }
+      }
+    });
+  </script>
+</body>
+</html>

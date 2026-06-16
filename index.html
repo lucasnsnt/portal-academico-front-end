@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal Acadêmico</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav" aria-label="Navegação principal">
+    <div class="nav__inner">
+      <a class="nav__brand" href="index.html">Portal Acadêmico</a>
+      <button class="nav__toggle" type="button" aria-label="Abrir menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="nav__links">
+        <a class="nav__link" href="index.html">Início</a>
+        <a class="nav__link" href="alunos.html">Alunos</a>
+        <a class="nav__link" href="materias.html">Matérias</a>
+        <a class="nav__link" href="turmas.html">Turmas</a>
+        <a class="nav__link" href="matriculas.html">Matrículas</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="feedback" data-feedback role="status" aria-live="polite"></div>
+
+  <main class="page hero">
+    <section class="hero__content">
+      <h1>Portal Acadêmico</h1>
+      <p>Sistema de gestão universitária</p>
+    </section>
+
+    <section class="module-grid" aria-label="Módulos">
+      <a class="module-card" href="alunos.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9.5" cy="7" r="4"></circle>
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        </svg>
+        <h2>Alunos</h2>
+        <p>Cadastre, consulte e acompanhe médias dos estudantes.</p>
+      </a>
+
+      <a class="module-card" href="materias.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5z"></path>
+        </svg>
+        <h2>Matérias</h2>
+        <p>Gerencie códigos e ementas das disciplinas.</p>
+      </a>
+
+      <a class="module-card" href="turmas.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+          <path d="M7 8h10"></path>
+          <path d="M7 12h4"></path>
+          <path d="M13 16h4"></path>
+        </svg>
+        <h2>Turmas</h2>
+        <p>Organize turmas por semestre, ano e matéria.</p>
+      </a>
+
+      <a class="module-card" href="matriculas.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M9 11l3 3L22 4"></path>
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+        </svg>
+        <h2>Matrículas</h2>
+        <p>Registre estudantes em turmas e atualize notas.</p>
+      </a>
+    </section>
+  </main>
+
+  <script src="api.js"></script>
+</body>
+</html>

@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alunos | Portal Acadêmico</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav" aria-label="Navegação principal">
+    <div class="nav__inner">
+      <a class="nav__brand" href="index.html">Portal Acadêmico</a>
+      <button class="nav__toggle" type="button" aria-label="Abrir menu" aria-expanded="false"><span></span><span></span><span></span></button>
+      <div class="nav__links">
+        <a class="nav__link" href="index.html">Início</a>
+        <a class="nav__link" href="alunos.html">Alunos</a>
+        <a class="nav__link" href="materias.html">Matérias</a>
+        <a class="nav__link" href="turmas.html">Turmas</a>
+        <a class="nav__link" href="matriculas.html">Matrículas</a>
+      </div>
+    </div>
+  </nav>
+  <div class="feedback" data-feedback role="status" aria-live="polite"></div>
+
+  <main class="page">
+    <header class="page-header">
+      <h1>Alunos</h1>
+      <p>Cadastro, consulta e acompanhamento de médias.</p>
+    </header>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>Cadastro</h2>
+        <form id="studentForm" class="form-grid">
+          <div class="field">
+            <label for="studentName">Nome</label>
+            <input id="studentName" type="text" required>
+          </div>
+          <div class="field">
+            <label for="studentRegistration">Matrícula</label>
+            <input id="studentRegistration" type="text" required>
+          </div>
+          <div class="field">
+            <label for="studentAddress">Endereço</label>
+            <input id="studentAddress" type="text" required>
+          </div>
+          <div class="field">
+            <label for="studentEntryDate">Data de Ingresso</label>
+            <input id="studentEntryDate" type="date" required>
+          </div>
+          <div class="actions">
+            <button class="btn" id="studentSubmit" type="submit">Cadastrar</button>
+            <button class="btn btn--secondary is-hidden" id="studentCancel" type="button">Cancelar edição</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Busca</h2>
+        <form id="studentSearchForm" class="form-grid">
+          <div class="field">
+            <label for="studentSearch">Matrícula</label>
+            <input id="studentSearch" type="text" required>
+          </div>
+          <div class="actions">
+            <button class="btn" type="submit">Buscar</button>
+          </div>
+        </form>
+        <div id="studentResult"></div>
+      </section>
+    </div>
+
+    <section class="panel section-gap">
+      <h2>Médias</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Turma</th>
+              <th>Matéria</th>
+              <th>Nota 1</th>
+              <th>Nota 2</th>
+              <th>Nota 3</th>
+              <th>Média</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="averagesBody">
+            <tr><td colspan="7" class="empty-state">Nenhum resultado encontrado</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="api.js"></script>
+  <script>
+    let editingRegistration = null;
+    let currentStudent = null;
+
+    const form = document.querySelector('#studentForm');
+    const submitButton = document.querySelector('#studentSubmit');
+    const cancelButton = document.querySelector('#studentCancel');
+    const result = document.querySelector('#studentResult');
+    const averagesBody = document.querySelector('#averagesBody');
+
+    function readStudentForm() {
+      const name = getRequiredValue('#studentName', 'Nome');
+      const registrationNumber = getRequiredValue('#studentRegistration', 'Matrícula');
+      const address = getRequiredValue('#studentAddress', 'Endereço');
+      const entryDate = getRequiredValue('#studentEntryDate', 'Data de ingresso');
+      ensureNoSpaces(registrationNumber, 'Matrícula');
+      return { name, registrationNumber, address, entryDate };
+    }
+
+    function resetStudentForm() {
+      form.reset();
+      editingRegistration = null;
+      submitButton.textContent = 'Cadastrar';
+      document.querySelector('#studentRegistration').disabled = false;
+      cancelButton.classList.add('is-hidden');
+    }
+
+    function fillStudentForm(student) {
+      editingRegistration = student.registrationNumber;
+      document.querySelector('#studentName').value = student.name || '';
+      document.querySelector('#studentRegistration').value = student.registrationNumber || '';
+      document.querySelector('#studentAddress').value = student.address || '';
+      document.querySelector('#studentEntryDate').value = student.entryDate || '';
+      document.querySelector('#studentRegistration').disabled = true;
+      submitButton.textContent = 'Atualizar';
+      cancelButton.classList.remove('is-hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderStudent(student) {
+      currentStudent = student;
+      result.innerHTML = `
+        <article class="result-card">
+          <h2>${student.name || 'Aluno'}</h2>
+          <dl class="detail-list">
+            <div class="detail-row"><dt>Nome</dt><dd>${student.name || '-'}</dd></div>
+            <div class="detail-row"><dt>Matrícula</dt><dd>${student.registrationNumber || '-'}</dd></div>
+            <div class="detail-row"><dt>Endereço</dt><dd>${student.address || '-'}</dd></div>
+            <div class="detail-row"><dt>Data de Ingresso</dt><dd>${student.entryDate || '-'}</dd></div>
+          </dl>
+          <div class="actions">
+            <button class="btn btn--secondary" type="button" data-action="edit">Editar</button>
+            <button class="btn btn--danger" type="button" data-action="delete">Excluir</button>
+            <button class="btn" type="button" data-action="averages">Ver Médias</button>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderAverages(enrollments) {
+      if (!enrollments || enrollments.length === 0) {
+        renderEmptyRow(averagesBody, 7);
+        return;
+      }
+
+      averagesBody.innerHTML = enrollments.map((enrollment) => {
+        const average = calculateAverage(enrollment);
+        return `
+          <tr>
+            <td>${enrollment?.classroom?.code || '-'}</td>
+            <td>${enrollment?.classroom?.course?.code || '-'}</td>
+            <td>${enrollment?.firstGrade ?? '-'}</td>
+            <td>${enrollment?.secondGrade ?? '-'}</td>
+            <td>${enrollment?.thirdGrade ?? '-'}</td>
+            <td>${average.toFixed(2)}</td>
+            <td>${statusBadge(average)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      try {
+        const data = readStudentForm();
+        await withLoading(submitButton, async () => {
+          if (editingRegistration) {
+            await api.updateStudent(editingRegistration, data);
+            showFeedback(`Aluno ${editingRegistration} atualizado com sucesso.`);
+          } else {
+            await api.createStudent(data);
+            showFeedback(`Aluno cadastrado com sucesso. Matrícula: ${data.registrationNumber}.`);
+          }
+        });
+        resetStudentForm();
+      } catch (error) {
+        showFeedback(formatApiError(error), 'error');
+      }
+    });
+
+    cancelButton.addEventListener('click', resetStudentForm);
+
+    document.querySelector('#studentSearchForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = event.submitter;
+
+      try {
+        const registration = getRequiredValue('#studentSearch', 'Matrícula');
+        ensureNoSpaces(registration, 'Matrícula');
+        await withLoading(button, async () => {
+          const student = await api.getStudent(registration);
+          renderStudent(student);
+          renderEmptyRow(averagesBody, 7);
+          showFeedback('Aluno encontrado.');
+        });
+      } catch (error) {
+        result.innerHTML = '';
+        showFeedback(formatApiError(error, 'Aluno não encontrado'), 'error');
+      }
+    });
+
+    result.addEventListener('click', async (event) => {
+      const button = event.target.closest('button');
+      if (!button || !currentStudent) return;
+
+      const action = button.dataset.action;
+
+      if (action === 'edit') {
+        fillStudentForm(currentStudent);
+        return;
+      }
+
+      if (action === 'delete') {
+        if (!confirmDelete()) return;
+        try {
+          await withLoading(button, async () => api.deleteStudent(currentStudent.registrationNumber));
+          result.innerHTML = '';
+          renderEmptyRow(averagesBody, 7);
+          resetStudentForm();
+          showFeedback('Aluno excluído com sucesso.');
+        } catch (error) {
+          showFeedback(formatApiError(error, 'Aluno não encontrado'), 'error');
+        }
+      }
+
+      if (action === 'averages') {
+        try {
+          await withLoading(button, async () => {
+            const enrollments = await api.getStudentAverage(currentStudent.registrationNumber);
+            renderAverages(enrollments);
+            showFeedback('Médias carregadas.');
+          });
+        } catch (error) {
+          showFeedback(formatApiError(error, 'Aluno não encontrado'), 'error');
+        }
+      }
+    });
+  </script>
+</body>
+</html>

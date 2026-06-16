@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Turmas | Portal Acadêmico</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav" aria-label="Navegação principal">
+    <div class="nav__inner">
+      <a class="nav__brand" href="index.html">Portal Acadêmico</a>
+      <button class="nav__toggle" type="button" aria-label="Abrir menu" aria-expanded="false"><span></span><span></span><span></span></button>
+      <div class="nav__links">
+        <a class="nav__link" href="index.html">Início</a>
+        <a class="nav__link" href="alunos.html">Alunos</a>
+        <a class="nav__link" href="materias.html">Matérias</a>
+        <a class="nav__link" href="turmas.html">Turmas</a>
+        <a class="nav__link" href="matriculas.html">Matrículas</a>
+      </div>
+    </div>
+  </nav>
+  <div class="feedback" data-feedback role="status" aria-live="polite"></div>
+
+  <main class="page">
+    <header class="page-header">
+      <h1>Turmas</h1>
+      <p>Organização de turmas por matéria, semestre e ano.</p>
+    </header>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>Cadastro</h2>
+        <form id="classroomForm" class="form-grid">
+          <div class="field">
+            <label for="classroomCode">Código</label>
+            <input id="classroomCode" type="text" required>
+          </div>
+          <div class="field">
+            <label for="classroomSemester">Semestre</label>
+            <select id="classroomSemester" required>
+              <option value="1">1</option>
+              <option value="2">2</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="classroomYear">Ano</label>
+            <input id="classroomYear" type="number" min="2000" max="2100" required>
+          </div>
+          <div class="field">
+            <label for="classroomCourse">Código da Matéria</label>
+            <input id="classroomCourse" type="text" required>
+          </div>
+          <div class="actions">
+            <button class="btn" id="classroomSubmit" type="submit">Cadastrar</button>
+            <button class="btn btn--secondary is-hidden" id="classroomCancel" type="button">Cancelar edição</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Busca</h2>
+        <form id="classroomSearchForm" class="form-grid">
+          <div class="field">
+            <label for="classroomSearch">Código</label>
+            <input id="classroomSearch" type="text" required>
+          </div>
+          <div class="actions">
+            <button class="btn" type="submit">Buscar</button>
+          </div>
+        </form>
+        <div id="classroomResult"></div>
+      </section>
+    </div>
+
+    <section class="panel section-gap">
+      <h2>Alunos da Turma</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Nome do Aluno</th>
+              <th>Matrícula</th>
+              <th>Nota 1</th>
+              <th>Nota 2</th>
+              <th>Nota 3</th>
+              <th>Média</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="classroomStudentsBody">
+            <tr><td colspan="7" class="empty-state">Nenhum resultado encontrado</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="api.js"></script>
+  <script>
+    let editingCode = null;
+    let currentClassroom = null;
+
+    const form = document.querySelector('#classroomForm');
+    const submitButton = document.querySelector('#classroomSubmit');
+    const cancelButton = document.querySelector('#classroomCancel');
+    const result = document.querySelector('#classroomResult');
+    const studentsBody = document.querySelector('#classroomStudentsBody');
+
+    function readClassroomForm() {
+      const code = getRequiredValue('#classroomCode', 'Código');
+      const courseCode = getRequiredValue('#classroomCourse', 'Código da matéria');
+      const semester = Number.parseInt(document.querySelector('#classroomSemester').value, 10);
+      const year = Number.parseInt(document.querySelector('#classroomYear').value, 10);
+
+      ensureNoSpaces(code, 'Código');
+      ensureNoSpaces(courseCode, 'Código da matéria');
+
+      if (![1, 2].includes(semester)) {
+        throw new Error('Semestre deve ser 1 ou 2.');
+      }
+
+      if (Number.isNaN(year) || year < 2000 || year > 2100) {
+        throw new Error('Ano deve estar entre 2000 e 2100.');
+      }
+
+      return { code, semester, year, course: { code: courseCode } };
+    }
+
+    function resetClassroomForm() {
+      form.reset();
+      editingCode = null;
+      submitButton.textContent = 'Cadastrar';
+      document.querySelector('#classroomCode').disabled = false;
+      cancelButton.classList.add('is-hidden');
+    }
+
+    function fillClassroomForm(classroom) {
+      editingCode = classroom.code;
+      document.querySelector('#classroomCode').value = classroom.code || '';
+      document.querySelector('#classroomSemester').value = String(classroom.semester || 1);
+      document.querySelector('#classroomYear').value = classroom.year || '';
+      document.querySelector('#classroomCourse').value = classroom?.course?.code || '';
+      document.querySelector('#classroomCode').disabled = true;
+      submitButton.textContent = 'Atualizar';
+      cancelButton.classList.remove('is-hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderClassroom(classroom) {
+      currentClassroom = classroom;
+      result.innerHTML = `
+        <article class="result-card">
+          <h2>${classroom.code || 'Turma'}</h2>
+          <dl class="detail-list">
+            <div class="detail-row"><dt>Código</dt><dd>${classroom.code || '-'}</dd></div>
+            <div class="detail-row"><dt>Semestre</dt><dd>${classroom.semester || '-'}</dd></div>
+            <div class="detail-row"><dt>Ano</dt><dd>${classroom.year || '-'}</dd></div>
+            <div class="detail-row"><dt>Matéria</dt><dd>${classroom?.course?.code || '-'}</dd></div>
+          </dl>
+          <div class="actions">
+            <button class="btn btn--secondary" type="button" data-action="edit">Editar</button>
+            <button class="btn btn--danger" type="button" data-action="delete">Excluir</button>
+            <button class="btn" type="button" data-action="students">Ver Alunos</button>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderStudents(enrollments) {
+      if (!enrollments || enrollments.length === 0) {
+        renderEmptyRow(studentsBody, 7);
+        return;
+      }
+
+      studentsBody.innerHTML = enrollments.map((enrollment) => {
+        const average = calculateAverage(enrollment);
+        return `
+          <tr>
+            <td>${enrollment?.student?.name || '-'}</td>
+            <td>${enrollment?.student?.registrationNumber || '-'}</td>
+            <td>${enrollment?.firstGrade ?? '-'}</td>
+            <td>${enrollment?.secondGrade ?? '-'}</td>
+            <td>${enrollment?.thirdGrade ?? '-'}</td>
+            <td>${average.toFixed(2)}</td>
+            <td>${statusBadge(average)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      try {
+        const data = readClassroomForm();
+        await withLoading(submitButton, async () => {
+          if (editingCode) {
+            await api.updateClassroom(editingCode, data);
+            showFeedback(`Turma ${editingCode} atualizada com sucesso.`);
+          } else {
+            await api.createClassroom(data);
+            showFeedback(`Turma ${data.code} cadastrada com sucesso.`);
+          }
+        });
+        resetClassroomForm();
+      } catch (error) {
+        showFeedback(formatApiError(error), 'error');
+      }
+    });
+
+    cancelButton.addEventListener('click', resetClassroomForm);
+
+    document.querySelector('#classroomSearchForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = event.submitter;
+
+      try {
+        const code = getRequiredValue('#classroomSearch', 'Código');
+        ensureNoSpaces(code, 'Código');
+        await withLoading(button, async () => {
+          const classroom = await api.getClassroom(code);
+          renderClassroom(classroom);
+          renderEmptyRow(studentsBody, 7);
+          showFeedback('Turma encontrada.');
+        });
+      } catch (error) {
+        result.innerHTML = '';
+        showFeedback(formatApiError(error, 'Turma não encontrada'), 'error');
+      }
+    });
+
+    result.addEventListener('click', async (event) => {
+      const button = event.target.closest('button');
+      if (!button || !currentClassroom) return;
+
+      if (button.dataset.action === 'edit') {
+        fillClassroomForm(currentClassroom);
+      }
+
+      if (button.dataset.action === 'delete') {
+        if (!confirmDelete()) return;
+        try {
+          await withLoading(button, async () => api.deleteClassroom(currentClassroom.code));
+          result.innerHTML = '';
+          renderEmptyRow(studentsBody, 7);
+          resetClassroomForm();
+          showFeedback('Turma excluída com sucesso.');
+        } catch (error) {
+          showFeedback(formatApiError(error, 'Turma não encontrada'), 'error');
+        }
+      }
+
+      if (button.dataset.action === 'students') {
+        try {
+          await withLoading(button, async () => {
+            const enrollments = await api.getClassroomStudents(currentClassroom.code);
+            renderStudents(enrollments);
+            showFeedback('Alunos carregados.');
+          });
+        } catch (error) {
+          showFeedback(formatApiError(error, 'Turma não encontrada'), 'error');
+        }
+      }
+    });
+  </script>
+</body>
+</html>
